@@ -1,0 +1,31 @@
+# Build artifacts
+out/
+broadcast/
+cache/
+
+# Dependencies (root level only)
+/lib/
+node_modules/
+
+# Environment & secrets
+*.env
+*.ENV*
+bushujilu.env
+new_keys.*
+verify-form-*
+corevault-verification
+
+# Deployment scripts - do not publish
+script/
+
+# Scripts with hardcoded test keys - never commit
+script/SetupTestUsers.s.sol
+script/TestClaimAndRestake.s.sol
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

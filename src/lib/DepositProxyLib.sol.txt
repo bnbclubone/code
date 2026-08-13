@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.24;
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {BNIDepositProxy} from "../core/BNIDepositProxy.sol";
+
+/// @notice Helpers for the counterfactual BNI deposit proxy used by the staking contracts.
+/// @dev The proxy is deployed (lazily, by the calling staking contract) at a deterministic
+///      address derived from `keccak256(user)`. The user pushes BNI to that address via a
+///      normal wallet transfer (zero approve); the staking contract then sweeps it in.
+library DepositProxyLib {
+  error DepositProxyLib_ZeroAmount();
+
+  /// @notice Deterministic proxy address for `user`. Deployer == calling contract (address(this)).
+  function proxyFor(address bToken, address user) internal view returns (address) {
+    bytes memory init = abi.encodePacked(
+      type(BNIDepositProxy).creationCode,
+      abi.encode(address(this), bToken)
+    );
+    return address(uint160(uint256(keccak256(abi.encodePacked(
+      bytes1(0xff),
+      address(this),
+      keccak256(abi.encode(user)),
+      keccak256(init)
+    )))));
+  }
+
+  /// @notice Deploy (if needed) and sweep `amount` of BNI from `user`'s proxy into the calling contract.
+  function sweepFromProxy(address bToken, address user, uint256 amount) internal {
+    if (amount == 0) revert DepositProxyLib_ZeroAmount();
+    address proxy = proxyFor(bToken, user);
+    if (proxy.code.length == 0) {
+      new BNIDepositProxy{salt: keccak256(abi.encode(user))}(address(this), bToken);
+    }
+    BNIDepositProxy(proxy).sweep(amount);
+  }
+
+  /// @notice Sweep all leftover BNI in `user`'s proxy back to `to`. No-op if not deployed.
+  function recoverProxy(address bToken, address user, address to) internal {
+    address proxy = proxyFor(bToken, user);
+    if (proxy.code.length == 0) return;
+    BNIDepositProxy(proxy).recover(to);
+  }
+}
